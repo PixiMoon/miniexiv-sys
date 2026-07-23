@@ -14,7 +14,9 @@ fn main() {
 
 
     let mut builder = bindgen::Builder::default()
-        .header("wrapper.h");
+        .header("wrapper.h")
+        .generate_comments(true)
+        .clang_arg("-fretain-comments-from-system-headers");
 
 
     for include_path in &lib.include_paths {

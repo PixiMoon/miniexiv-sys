@@ -79,6 +79,8 @@ pub const SIG_ATOMIC_MIN: i32 = -2147483648;
 pub const SIG_ATOMIC_MAX: u32 = 2147483647;
 pub const MINIEXIV_OK: u32 = 0;
 pub const MINIEXIV_ERROR: i32 = -1;
+pub const MINIEXIV_TRUE: u32 = 1;
+pub const MINIEXIV_FALSE: u32 = 0;
 pub const MINIEXIV_ITERATOR_HAS_NEXT: u32 = 1;
 pub const MINIEXIV_ITERATOR_END: u32 = 0;
 pub type wchar_t = ::std::os::raw::c_int;
@@ -348,6 +350,42 @@ pub struct miniexiv_image {
 pub struct miniexiv_exif_iterator {
     _unused: [u8; 0],
 }
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct miniexiv_xmp_iterator {
+    _unused: [u8; 0],
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct miniexiv_iptc_iterator {
+    _unused: [u8; 0],
+}
+#[doc = " No metadata type."]
+pub const miniexiv_metadata_id_MINIEXIV_METADATA_NONE: miniexiv_metadata_id = 0;
+#[doc = " Exchangeable Image File Format metadata."]
+pub const miniexiv_metadata_id_MINIEXIV_METADATA_EXIF: miniexiv_metadata_id = 1;
+#[doc = " International Press Telecommunications Council metadata."]
+pub const miniexiv_metadata_id_MINIEXIV_METADATA_IPTC: miniexiv_metadata_id = 2;
+#[doc = " Image comment metadata."]
+pub const miniexiv_metadata_id_MINIEXIV_METADATA_COMMENT: miniexiv_metadata_id = 4;
+#[doc = " Extensible Metadata Platform metadata."]
+pub const miniexiv_metadata_id_MINIEXIV_METADATA_XMP: miniexiv_metadata_id = 8;
+#[doc = " Embedded ICC color profile."]
+pub const miniexiv_metadata_id_MINIEXIV_METADATA_ICC_PROFILE: miniexiv_metadata_id = 16;
+#[doc = " @brief Identifies a metadata type supported by MiniExiv.\n\n Used with functions that operate on a specific metadata category.\n\n @note Values are powers of two to allow future bitmask usage."]
+pub type miniexiv_metadata_id = ::std::os::raw::c_uint;
+#[doc = " An error occurred."]
+pub const miniexiv_access_mode_MINIEXIV_ACCESS_ERROR: miniexiv_access_mode = -1;
+#[doc = " Metadata is not available."]
+pub const miniexiv_access_mode_MINIEXIV_ACCESS_NONE: miniexiv_access_mode = 0;
+#[doc = " Metadata can only be read."]
+pub const miniexiv_access_mode_MINIEXIV_ACCESS_READ: miniexiv_access_mode = 1;
+#[doc = " Metadata can only be written."]
+pub const miniexiv_access_mode_MINIEXIV_ACCESS_WRITE: miniexiv_access_mode = 2;
+#[doc = " Metadata can be read and written."]
+pub const miniexiv_access_mode_MINIEXIV_ACCESS_READWRITE: miniexiv_access_mode = 3;
+#[doc = " @brief Describes supported access permissions for metadata.\n\n Returned by miniexiv_image_check_metadata_mode()."]
+pub type miniexiv_access_mode = ::std::os::raw::c_int;
 unsafe extern "C" {
     #[doc = " @brief Initializes the MiniExiv library.\n\n This function must be called before using any other MiniExiv API functions.\n\n Initialization is reference counted. Each successful call to\n miniexiv_initialize() must have a corresponding call to\n miniexiv_shutdown().\n\n The function initializes internal Exiv2 components required for metadata\n processing.\n\n @return MINIEXIV_OK if initialization succeeded.\n @return MINIEXIV_ERROR if initialization failed.\n\n @note This function is thread-safe.\n\n @see miniexiv_shutdown()"]
     pub fn miniexiv_initialize() -> ::std::os::raw::c_int;
@@ -361,17 +399,24 @@ unsafe extern "C" {
     pub fn miniexiv_version() -> *const ::std::os::raw::c_char;
 }
 unsafe extern "C" {
+    #[doc = " @brief Returns the major version number.\n\n @return Major version component.\n\n @see miniexiv_version()"]
     pub fn miniexiv_version_major() -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
+    #[doc = " @brief Returns the minor version number.\n\n @return Minor version component.\n\n @see miniexiv_version()"]
     pub fn miniexiv_version_minor() -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
+    #[doc = " @brief Returns the patch version number.\n\n @return Patch version component.\n\n @see miniexiv_version()"]
     pub fn miniexiv_version_patch() -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
-    #[doc = " @brief Returns the last error message for the current thread.\n\n MiniExiv stores the last error message separately for each thread.\n The returned string is owned by the library and must not be modified\n or freed by the caller.\n\n The returned pointer remains valid until the next MiniExiv API call\n from the same thread that changes the error state.\n\n If no error has occurred, the function returns \"No error\".\n\n @return Null-terminated error message string.\n\n @note This function is thread-safe because error messages are stored\n separately for each thread.\n\n @see MINIEXIV_ERROR"]
+    #[doc = " @brief Returns the last error message for the calling thread.\n\n The error state is stored separately for each thread.\n Calling this function from different threads does not access\n shared error data.\n\n @return Null-terminated error message string.\n\n @note Thread-safe."]
     pub fn miniexiv_get_last_error() -> *const ::std::os::raw::c_char;
+}
+unsafe extern "C" {
+    #[doc = " @brief Clears the last error message for the calling thread.\n\n This function only affects the error state of the current thread.\n\n @note Thread-safe."]
+    pub fn miniexiv_clear_last_error();
 }
 unsafe extern "C" {
     #[doc = " @brief Opens an image file for metadata operations.\n\n Opens the specified image file and loads its metadata.\n\n The returned image object owns all resources associated with the\n opened image and must be released using miniexiv_image_free().\n\n @param filename Path to the image file.\n\n @return Pointer to a miniexiv_image object on success.\n @return NULL if the file cannot be opened or metadata cannot be read.\n\n @note Use miniexiv_get_last_error() to retrieve the error description\n after a failed call.\n\n @see miniexiv_image_free()\n @see miniexiv_get_last_error()"]
@@ -379,7 +424,7 @@ unsafe extern "C" {
     -> *mut miniexiv_image;
 }
 unsafe extern "C" {
-    #[doc = " @brief Writes modified metadata to the image source.\n\n Applies all metadata changes made to the image object.\n\n For images opened with miniexiv_image_open_file(), metadata changes\n are written directly to the original image file.\n\n For images opened with miniexiv_image_open_buf(), changes are written\n to the internal memory image representation. Use\n miniexiv_image_export_buf() to retrieve the updated image data.\n\n @param image Image object.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note This function must be called after modifying metadata in order\n to save changes.\n\n @see miniexiv_image_open_file()\n @see miniexiv_image_open_buf()\n @see miniexiv_image_export_buf()"]
+    #[doc = " @brief Opens an image from a memory buffer.\n\n Creates an internal copy of the supplied image data and loads its metadata.\n The input buffer is never modified and may be released by the caller after\n this function returns.\n\n The returned image object must be released using miniexiv_image_free().\n After modifying metadata, call miniexiv_image_metadata_write() and then\n miniexiv_image_export_buf() to retrieve the updated image data.\n\n @param buf Pointer to the input image data.\n @param size Size of the input buffer in bytes.\n\n @return Pointer to a miniexiv_image object on success.\n @return NULL if the buffer is invalid or the image cannot be opened.\n\n @note Use miniexiv_get_last_error() to retrieve the error description after\n       a failed call.\n\n @see miniexiv_image_metadata_write()\n @see miniexiv_image_export_buf()\n @see miniexiv_image_free()"]
     pub fn miniexiv_image_open_buf(buf: *const u8, size: usize) -> *mut miniexiv_image;
 }
 unsafe extern "C" {
@@ -388,27 +433,45 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     #[doc = " @brief Removes all metadata from the image and writes the changes.\n\n Clears all supported metadata from the image, including:\n - EXIF metadata\n - IPTC metadata\n - XMP metadata\n - Image comment\n\n After the metadata is cleared, the changes are written to the\n underlying image.\n\n If the image was opened from a file using\n miniexiv_image_open_file(), the file on disk is updated.\n\n If the image was opened from a memory buffer using\n miniexiv_image_open_buf(), the modified image is written to Exiv2's\n internal memory buffer. Call miniexiv_image_export_buf() to obtain\n the updated image data.\n\n @param image Image handle.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @see miniexiv_image_clear()\n @see miniexiv_image_metadata_write()\n @see miniexiv_image_export_buf()"]
-    pub fn miniexiv_image_clear_and_write(image: *const miniexiv_image) -> ::std::os::raw::c_int;
+    pub fn miniexiv_image_clear_and_write(image: *mut miniexiv_image) -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
     #[doc = " @brief Removes all metadata from the image.\n\n Clears all supported metadata from the image, including:\n - EXIF metadata\n - IPTC metadata\n - XMP metadata\n - Image comment\n\n The changes are applied only to the in-memory image object.\n To make the changes persistent, call\n miniexiv_image_metadata_write().\n\n @param image Image handle.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @see miniexiv_image_metadata_write()\n @see miniexiv_image_clear_and_write()"]
-    pub fn miniexiv_image_clear(image: *const miniexiv_image) -> ::std::os::raw::c_int;
+    pub fn miniexiv_image_clear(image: *mut miniexiv_image) -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
     #[doc = " @brief Removes all EXIF metadata from the image.\n\n Clears all EXIF metadata stored in the image. The changes are applied\n only to the in-memory image object.\n\n To make the changes persistent, call\n miniexiv_image_metadata_write().\n\n @param image Image handle.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @see miniexiv_image_metadata_write()\n @see miniexiv_image_clear()"]
-    pub fn miniexiv_image_clear_exif(image: *const miniexiv_image) -> ::std::os::raw::c_int;
+    pub fn miniexiv_image_clear_exif(image: *mut miniexiv_image) -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
     #[doc = " @brief Removes all IPTC metadata from the image.\n\n Clears all IPTC metadata stored in the image. The changes are applied\n only to the in-memory image object.\n\n To make the changes persistent, call\n miniexiv_image_metadata_write().\n\n @param image Image handle.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @see miniexiv_image_metadata_write()\n @see miniexiv_image_clear()"]
-    pub fn miniexiv_image_clear_iptc(image: *const miniexiv_image) -> ::std::os::raw::c_int;
+    pub fn miniexiv_image_clear_iptc(image: *mut miniexiv_image) -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
     #[doc = " @brief Removes the ICC color profile from the image.\n\n Clears the embedded ICC color profile. The changes are applied only\n to the in-memory image object.\n\n To make the changes persistent, call\n miniexiv_image_metadata_write().\n\n @param image Image handle.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @see miniexiv_image_metadata_write()\n @see miniexiv_image_clear()"]
-    pub fn miniexiv_image_clear_icc(image: *const miniexiv_image) -> ::std::os::raw::c_int;
+    pub fn miniexiv_image_clear_icc(image: *mut miniexiv_image) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Removes all XMP metadata from the image.\n\n Clears all XMP metadata stored in the image. The changes are applied only\n to the in-memory image object. Call miniexiv_image_metadata_write() to make\n the changes persistent.\n\n @param image Image handle.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @see miniexiv_image_metadata_write()\n @see miniexiv_image_clear()"]
+    pub fn miniexiv_image_clear_xmp(image: *mut miniexiv_image) -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
     #[doc = " @brief Removes the image comment.\n\n Clears the comment stored in the image. The changes are applied only\n to the in-memory image object.\n\n To make the changes persistent, call\n miniexiv_image_metadata_write().\n\n @param image Image handle.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @see miniexiv_image_metadata_write()\n @see miniexiv_image_clear()"]
-    pub fn miniexiv_image_clear_comment(image: *const miniexiv_image) -> ::std::os::raw::c_int;
+    pub fn miniexiv_image_clear_comment(image: *mut miniexiv_image) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Gets the image comment.\n\n Retrieves the current image comment.\n\n The returned string is allocated by MiniExiv and must be released\n using miniexiv_free_string().\n\n @param image Image handle.\n @param out_value Pointer receiving the allocated string.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note On failure, @p out_value is set to NULL.\n\n @see miniexiv_free_string()"]
+    pub fn miniexiv_image_get_comment(
+        image: *const miniexiv_image,
+        out_value: *mut *mut ::std::os::raw::c_char,
+    ) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Sets the image comment.\n\n Replaces the current image comment.\n\n Changes are applied only to the in-memory image object.\n Call miniexiv_image_metadata_write() to save changes.\n\n @param image Image handle.\n @param value New comment text.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @see miniexiv_image_metadata_write()"]
+    pub fn miniexiv_image_set_comment(
+        image: *mut miniexiv_image,
+        value: *const ::std::os::raw::c_char,
+    ) -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
     #[doc = " @brief Sets the value of an EXIF metadata tag.\n\n Creates a new EXIF tag or updates the value of an existing one.\n If the specified EXIF tag already exists, its current value is\n replaced with the new value.\n\n The changes are applied only to the in-memory image object.\n\n To make the changes persistent, call\n miniexiv_image_metadata_write().\n\n @param image Image handle.\n @param key EXIF tag key (for example, \"Exif.Image.Artist\").\n @param value String value to assign to the EXIF tag.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note The specified EXIF key must be supported by Exiv2.\n\n @see miniexiv_image_metadata_write()\n @see miniexiv_image_remove_exif()\n @see miniexiv_image_has_exif()"]
@@ -419,10 +482,18 @@ unsafe extern "C" {
     ) -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
-    #[doc = " @brief Checks whether an EXIF tag exists.\n\n Determines whether the specified EXIF metadata tag is present in\n the image.\n\n @param image Image handle.\n @param key EXIF tag key (for example, \"Exif.Image.Artist\").\n\n @return 1 if the EXIF tag exists.\n @return 0 if the EXIF tag does not exist.\n @return MINIEXIV_ERROR if an error occurs.\n\n @see miniexiv_image_set_exif_string()\n @see miniexiv_image_remove_exif()"]
-    pub fn miniexiv_image_has_exif(
+    #[doc = " @brief Checks whether an EXIF tag exists.\n\n Determines whether the specified EXIF metadata tag is present in\n the image.\n\n @param image Image handle.\n @param key EXIF tag key (for example, \"Exif.Image.Artist\").\n\n @return MINIEXIV_TRUE if the EXIF tag exists.\n @return MINIEXIV_FALSE if the EXIF tag does not exist.\n @return MINIEXIV_ERROR if an error occurs.\n\n @see miniexiv_image_set_exif_string()\n @see miniexiv_image_remove_exif()"]
+    pub fn miniexiv_image_has_exif_key(
         image: *const miniexiv_image,
         key: *const ::std::os::raw::c_char,
+    ) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Gets the value of an EXIF metadata tag.\n\n Retrieves the string representation of the specified EXIF tag.\n\n The returned string is allocated by MiniExiv and must be released\n by the caller using miniexiv_free_string().\n\n The caller must not release the returned string using free().\n\n @param image Image handle.\n @param key EXIF tag key (for example, \"Exif.Image.Model\").\n @param out_value Pointer receiving the allocated string.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note If the specified EXIF key does not exist, the function fails\n       and sets the last error message.\n\n @note On failure, *out_value is set to NULL.\n\n @warning The returned string remains valid until it is released\n          with miniexiv_free_string().\n\n @see miniexiv_free_string()\n @see miniexiv_get_last_error()\n @see miniexiv_image_has_exif_key()"]
+    pub fn miniexiv_image_get_exif_string(
+        image: *const miniexiv_image,
+        key: *const ::std::os::raw::c_char,
+        out_value: *mut *mut ::std::os::raw::c_char,
     ) -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
@@ -447,7 +518,7 @@ unsafe extern "C" {
     pub fn miniexiv_exif_iterator_next(it: *mut miniexiv_exif_iterator) -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
-    #[doc = " @brief Gets the key of the current EXIF entry.\n\n Returns the key (name) of the EXIF tag at the current iterator position.\n\n @param it EXIF iterator handle.\n\n @return Pointer to a null-terminated string containing the current EXIF key.\n         The returned string is owned by the iterator and must not be freed\n         by the caller.\n\n @retval nullptr If the iterator is NULL or is not positioned on a valid\n         EXIF entry. Use miniexiv_get_last_error() to get more information.\n\n @note The returned pointer is only valid until the iterator state changes\n       or the iterator is destroyed.\n\n @note If the key needs to be stored after calling\n       miniexiv_exif_iterator_next(), the caller must copy the string."]
+    #[doc = " @brief Gets the key of the current EXIF entry.\n\n Returns the key (name) of the EXIF tag at the current iterator position.\n\n @param it EXIF iterator handle.\n\n @return Pointer to a null-terminated string containing the current EXIF key.\n         The returned string is owned by the iterator and must not be freed\n         by the caller.\n\n @retval NULL If the iterator is NULL or is not positioned on a valid\n         EXIF entry. Use miniexiv_get_last_error() to get more information.\n\n @note The returned pointer is only valid until the iterator state changes\n       or the iterator is destroyed.\n\n @note If the key needs to be stored after calling\n       miniexiv_exif_iterator_next(), the caller must copy the string."]
     pub fn miniexiv_exif_iterator_get_key(
         it: *mut miniexiv_exif_iterator,
     ) -> *const ::std::os::raw::c_char;
@@ -463,7 +534,7 @@ unsafe extern "C" {
     pub fn miniexiv_exif_iterator_free(it: *mut miniexiv_exif_iterator);
 }
 unsafe extern "C" {
-    #[doc = " @brief Exports the image data into a newly allocated memory buffer.\n\n Creates a copy of the current image data and returns it through\n the output buffer parameters.\n\n The returned buffer is allocated by MiniExiv and must be released\n by the caller using miniexiv_free_buffer().\n\n This function is especially useful after modifying metadata of an\n image opened from a memory buffer. After calling\n miniexiv_image_metadata_write(), this function returns the updated\n image data.\n\n @param image Image handle.\n @param out_buf Pointer that receives the allocated image buffer.\n @param out_size Pointer that receives the size of the buffer in bytes.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @warning The caller owns the returned buffer and must release it\n using miniexiv_free_buffer(). Do not use free() directly.\n\n @note On failure, out_buf is set to NULL and out_size is set to 0.\n\n @see miniexiv_free_buffer()\n @see miniexiv_image_metadata_write()"]
+    #[doc = " @brief Exports the current image data into a newly allocated memory buffer.\n\n Creates a copy of the current image data and returns it through\n the output buffer parameters.\n\n The returned buffer contains the current binary image representation,\n including any metadata changes already applied by\n miniexiv_image_metadata_write().\n\n For images opened with miniexiv_image_open_buf(), this function is useful\n for retrieving the modified image data without writing it to a file.\n\n For images opened with miniexiv_image_open_file(), this function reads\n the current image data from the associated file.\n\n The returned buffer is allocated by MiniExiv and must be released\n by the caller using miniexiv_free_buffer().\n\n @param image Image handle.\n @param out_buf Pointer that receives the allocated image buffer.\n @param out_size Pointer that receives the buffer size in bytes.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @warning The caller owns the returned buffer and must release it\n using miniexiv_free_buffer(). Do not use free() directly.\n\n @note On failure, out_buf is set to NULL and out_size is set to 0.\n\n @see miniexiv_free_buffer()\n @see miniexiv_image_metadata_write()"]
     pub fn miniexiv_image_export_buf(
         image: *const miniexiv_image,
         out_buf: *mut *mut u8,
@@ -475,24 +546,155 @@ unsafe extern "C" {
     pub fn miniexiv_free_buffer(buffer: *mut u8);
 }
 unsafe extern "C" {
-    #[doc = " @brief Sets the value of an XMP metadata property.\n\n Creates a new XMP property or updates the value of an existing one.\n If the specified XMP property already exists, its current value is\n replaced with the new value.\n\n The changes are applied only to the in-memory image object.\n\n To make the changes persistent, call\n miniexiv_image_metadata_write().\n\n @param image Image handle.\n @param key XMP property key (for example, \"Xmp.dc.creator\").\n @param value String value to assign to the XMP property.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note The specified XMP key must be supported by Exiv2.\n\n @see miniexiv_image_metadata_write()\n @see miniexiv_image_save_xmp()"]
+    #[doc = " @brief Sets the value of an XMP metadata property.\n\n Creates a new XMP property or updates the value of an existing one.\n If the specified XMP property already exists, its current value is\n replaced with the new value.\n\n The changes are applied only to the in-memory image object.\n\n To make the changes persistent, call\n miniexiv_image_metadata_write().\n\n @param image Image handle.\n @param key XMP property key (for example, \"Xmp.dc.creator\").\n @param value String value to assign to the XMP property.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note The specified XMP key must be supported by Exiv2.\n\n @see miniexiv_image_metadata_write()\n @see miniexiv_image_export_xmp()"]
     pub fn miniexiv_image_set_xmp_string(
-        image: *const miniexiv_image,
+        image: *mut miniexiv_image,
         key: *const ::std::os::raw::c_char,
         value: *const ::std::os::raw::c_char,
     ) -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
-    pub fn miniexiv_image_has_xmp(
+    #[doc = " @brief Checks whether an XMP property exists.\n\n @param image Image handle.\n @param key XMP property key.\n\n @return MINIEXIV_TRUE if the property exists.\n @return MINIEXIV_FALSE if the property does not exist.\n @return MINIEXIV_ERROR on failure."]
+    pub fn miniexiv_image_has_xmp_key(
         image: *const miniexiv_image,
         key: *const ::std::os::raw::c_char,
     ) -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
-    #[doc = " @brief Saves the image XMP packet to a file.\n\n Writes the current XMP metadata packet to a separate file.\n This function does not modify the original image file or image buffer.\n\n The saved data contains only the XMP packet in XML format.\n\n If XMP metadata was modified using miniexiv_image_set_xmp_string(),\n the changes must be present in the image object before calling this\n function.\n\n @param image Image handle.\n @param filename Path to the output XMP file.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note The output file is created or overwritten.\n\n @see miniexiv_image_set_xmp_string()\n @see miniexiv_image_metadata_write()"]
-    pub fn miniexiv_image_save_xmp(
+    #[doc = " @brief Gets the value of an XMP property.\n\n Retrieves the value of an XMP metadata field.\n\n The returned string must be released using\n miniexiv_free_string().\n\n @param image Image handle.\n @param key XMP key.\n @param out_value Pointer receiving the allocated string.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note On failure, @p out_value is set to NULL.\n\n @see miniexiv_free_string()"]
+    pub fn miniexiv_image_get_xmp_string(
         image: *const miniexiv_image,
-        filepath: *const ::std::os::raw::c_char,
+        key: *const ::std::os::raw::c_char,
+        out_value: *mut *mut ::std::os::raw::c_char,
+    ) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Removes an XMP metadata property.\n\n Removes the specified XMP property from the image.\n The change is applied only to the in-memory image object.\n\n Call miniexiv_image_metadata_write() to save changes.\n\n @param image Image handle.\n @param key XMP property key.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note Removing a non-existing key is not an error."]
+    pub fn miniexiv_image_remove_xmp(
+        image: *mut miniexiv_image,
+        key: *const ::std::os::raw::c_char,
+    ) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Saves the image XMP packet to a file.\n\n Writes the current XMP metadata packet to a separate file.\n This function does not modify the original image file or image buffer.\n\n The saved data contains only the XMP packet in XML format.\n\n If XMP metadata was modified using miniexiv_image_set_xmp_string(),\n the changes must be present in the image object before calling this\n function.\n\n @param image Image handle.\n @param filename Path to the output XMP file.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note The output file is created or overwritten.\n\n @see miniexiv_image_set_xmp_string()\n @see miniexiv_image_metadata_write()"]
+    pub fn miniexiv_image_export_xmp(
+        image: *const miniexiv_image,
+        filename: *const ::std::os::raw::c_char,
+    ) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Sets the value of an IPTC metadata field.\n\n Creates a new IPTC metadata entry or updates the value of an\n existing IPTC field.\n\n The change is applied only to the in-memory image object.\n To save the modification permanently, call\n miniexiv_image_metadata_write().\n\n @param image Image handle.\n @param key IPTC metadata key (for example, \"Iptc.Application2.Caption\").\n @param value String value to assign to the IPTC field.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note The specified IPTC key must be supported by Exiv2.\n\n @see miniexiv_image_get_iptc_string()\n @see miniexiv_image_remove_iptc()\n @see miniexiv_image_metadata_write()"]
+    pub fn miniexiv_image_set_iptc_string(
+        image: *mut miniexiv_image,
+        key: *const ::std::os::raw::c_char,
+        value: *const ::std::os::raw::c_char,
+    ) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Checks whether an IPTC metadata field exists.\n\n Determines whether the specified IPTC metadata key is present\n in the image.\n\n @param image Image handle.\n @param key IPTC metadata key.\n\n @return MINIEXIV_TRUE if the IPTC field exists.\n @return MINIEXIV_FALSE if the IPTC field does not exist.\n @return MINIEXIV_ERROR if an error occurs.\n\n @see miniexiv_image_get_iptc_string()\n @see miniexiv_image_remove_iptc()"]
+    pub fn miniexiv_image_has_iptc_key(
+        image: *const miniexiv_image,
+        key: *const ::std::os::raw::c_char,
+    ) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Gets the value of an IPTC metadata field.\n\n Retrieves the string representation of the specified IPTC metadata field.\n\n The returned string is allocated by MiniExiv and must be released\n using miniexiv_free_string().\n\n The caller must not release the returned string using free().\n\n @param image Image handle.\n @param key IPTC metadata key.\n @param out_value Pointer receiving the allocated string.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note If the specified IPTC key does not exist, the function fails\n       and sets the last error message.\n\n @note On failure, *out_value is set to NULL.\n\n @see miniexiv_free_string()\n @see miniexiv_image_has_iptc_key()"]
+    pub fn miniexiv_image_get_iptc_string(
+        image: *const miniexiv_image,
+        key: *const ::std::os::raw::c_char,
+        out_value: *mut *mut ::std::os::raw::c_char,
+    ) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Removes an IPTC metadata field.\n\n Removes the specified IPTC metadata field from the image.\n\n The change is applied only to the in-memory image object.\n To make the modification permanent, call\n miniexiv_image_metadata_write().\n\n Removing a non-existing IPTC key is not considered an error.\n\n @param image Image handle.\n @param key IPTC metadata key to remove.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note Removing a missing IPTC field succeeds without changes.\n\n @see miniexiv_image_set_iptc_string()\n @see miniexiv_image_metadata_write()"]
+    pub fn miniexiv_image_remove_iptc(
+        image: *mut miniexiv_image,
+        key: *const ::std::os::raw::c_char,
+    ) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Gets image pixel dimensions.\n\n Retrieves the width and height of the image.\n\n @param image Image handle.\n @param width Pointer receiving image width.\n @param height Pointer receiving image height.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note width and height must not be NULL."]
+    pub fn miniexiv_image_get_dimensions(
+        image: *const miniexiv_image,
+        width: *mut u32,
+        height: *mut u32,
+    ) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Releases a string allocated by MiniExiv.\n\n Frees memory allocated by functions that return strings through\n an output parameter.\n\n Currently used by:\n - miniexiv_image_get_comment()\n - miniexiv_image_get_exif_string()\n - miniexiv_image_get_xmp_string()\n - miniexiv_image_get_iptc_string()\n\n The pointer passed to this function must have been allocated by MiniExiv.\n\n Passing pointers to string literals, stack memory, or memory allocated\n by the caller results in undefined behavior.\n\n @param ptr String pointer returned by MiniExiv.\n\n @note Passing NULL is safe and has no effect.\n\n @see miniexiv_image_get_exif_string()\n @see miniexiv_image_get_xmp_string()\n @see miniexiv_image_get_iptc_string()\n @see miniexiv_image_get_comment()"]
+    pub fn miniexiv_free_string(ptr: *mut ::std::os::raw::c_char);
+}
+unsafe extern "C" {
+    #[doc = " @brief Saves the current image data to a file.\n\n Writes the current state of the image object into a new file.\n\n Unlike miniexiv_image_metadata_write(), this function does not\n modify the original source image opened with\n miniexiv_image_open_file().\n\n This function is useful when the modified image needs to be\n saved under a different filename.\n @warning An existing destination file will be overwritten.\n @param image Image handle.\n @param filename Destination file path.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure.\n\n @note Metadata changes must be applied before saving.\n\n @see miniexiv_image_metadata_write()\n @see miniexiv_image_open_file()"]
+    pub fn miniexiv_image_save_to_file(
+        image: *const miniexiv_image,
+        filename: *const ::std::os::raw::c_char,
+    ) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Creates an iterator for XMP metadata.\n\n Creates a new iterator used to traverse XMP properties\n stored in the image.\n\n The iterator owns its internal state and must be released\n using miniexiv_xmp_iterator_free().\n\n @note The iterator contains a snapshot of metadata created\n       at the time of initialization.\n       Changes made to the image after iterator creation\n       are not visible through this iterator.\n\n @param image Image handle.\n\n @return XMP iterator on success.\n @return NULL on failure.\n\n @see miniexiv_xmp_iterator_next()\n @see miniexiv_xmp_iterator_free()"]
+    pub fn miniexiv_xmp_iterator_create(image: *const miniexiv_image)
+    -> *mut miniexiv_xmp_iterator;
+}
+unsafe extern "C" {
+    #[doc = " @brief Advances the XMP iterator.\n\n Moves the iterator to the next XMP metadata entry.\n\n The current key and value can be retrieved using:\n\n - miniexiv_xmp_iterator_get_key()\n - miniexiv_xmp_iterator_get_value()\n\n @param it XMP iterator.\n\n @return MINIEXIV_ITERATOR_HAS_NEXT if an entry exists.\n @return MINIEXIV_ITERATOR_END if iteration is complete.\n @return MINIEXIV_ERROR on failure.\n\n @see miniexiv_xmp_iterator_get_key()\n @see miniexiv_xmp_iterator_get_value()"]
+    pub fn miniexiv_xmp_iterator_next(it: *mut miniexiv_xmp_iterator) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Returns the current XMP property key.\n\n Returns the name of the XMP property at the current\n iterator position.\n\n The returned string belongs to the iterator and must not be freed by the\n caller. The pointer remains valid until the iterator is advanced or freed.\n\n @param it XMP iterator.\n\n @return Pointer to XMP key string.\n @return NULL if iterator is invalid."]
+    pub fn miniexiv_xmp_iterator_get_key(
+        it: *mut miniexiv_xmp_iterator,
+    ) -> *const ::std::os::raw::c_char;
+}
+unsafe extern "C" {
+    #[doc = " @brief Returns the current XMP property value.\n\n Returns the value associated with the current XMP property.\n\n The returned pointer is owned by the iterator and remains\n valid until the iterator is advanced or freed.\n\n @param it XMP iterator.\n\n @return Pointer to XMP value string.\n @return NULL if iterator is invalid."]
+    pub fn miniexiv_xmp_iterator_get_value(
+        it: *mut miniexiv_xmp_iterator,
+    ) -> *const ::std::os::raw::c_char;
+}
+unsafe extern "C" {
+    #[doc = " @brief Releases an XMP iterator.\n\n Frees resources allocated by\n miniexiv_xmp_iterator_create().\n\n @param it XMP iterator.\n\n @note Passing NULL is safe."]
+    pub fn miniexiv_xmp_iterator_free(it: *mut miniexiv_xmp_iterator);
+}
+unsafe extern "C" {
+    #[doc = " @brief Creates an iterator for IPTC metadata.\n\n Creates a new iterator used to traverse IPTC fields.\n\n @param image Image handle.\n\n @return IPTC iterator on success.\n @return NULL on failure."]
+    pub fn miniexiv_iptc_iterator_create(
+        image: *const miniexiv_image,
+    ) -> *mut miniexiv_iptc_iterator;
+}
+unsafe extern "C" {
+    #[doc = " @brief Advances the IPTC iterator.\n\n @param it IPTC iterator.\n\n @return MINIEXIV_ITERATOR_HAS_NEXT if an entry exists.\n @return MINIEXIV_ITERATOR_END if iteration is complete.\n @return MINIEXIV_ERROR on failure."]
+    pub fn miniexiv_iptc_iterator_next(it: *mut miniexiv_iptc_iterator) -> ::std::os::raw::c_int;
+}
+unsafe extern "C" {
+    #[doc = " @brief Returns the current IPTC key.\n\n The returned string is owned by the iterator and must not be freed by the\n caller. The pointer remains valid until the iterator is advanced or freed.\n\n @param it IPTC iterator.\n\n @return IPTC key string or NULL."]
+    pub fn miniexiv_iptc_iterator_get_key(
+        it: *mut miniexiv_iptc_iterator,
+    ) -> *const ::std::os::raw::c_char;
+}
+unsafe extern "C" {
+    #[doc = " @brief Returns the current IPTC value.\n\n The returned string is owned by the iterator and must not be freed by the\n caller. The pointer remains valid until the iterator is advanced or freed.\n\n @param it IPTC iterator.\n\n @return IPTC value string or NULL."]
+    pub fn miniexiv_iptc_iterator_get_value(
+        it: *mut miniexiv_iptc_iterator,
+    ) -> *const ::std::os::raw::c_char;
+}
+unsafe extern "C" {
+    #[doc = " @brief Releases an IPTC iterator.\n\n @param it IPTC iterator.\n\n @note Passing NULL is safe."]
+    pub fn miniexiv_iptc_iterator_free(it: *mut miniexiv_iptc_iterator);
+}
+unsafe extern "C" {
+    #[doc = " @brief Returns metadata access capabilities.\n\n Checks whether a specific metadata type exists in the image\n and what operations are supported.\n\n Example:\n\n @code\n miniexiv_access_mode mode =\n     miniexiv_image_check_metadata_mode(\n         image,\n         MINIEXIV_METADATA_EXIF);\n\n if (mode == MINIEXIV_ACCESS_READWRITE) {\n     // EXIF can be read and modified\n }\n @endcode\n\n @param image Image handle.\n @param metadata Metadata type to check.\n\n @return MINIEXIV_ACCESS_NONE\n         Metadata is unavailable.\n\n @return MINIEXIV_ACCESS_READ\n         Metadata exists and can be read.\n\n @return MINIEXIV_ACCESS_WRITE\n         Metadata can be created or written.\n\n @return MINIEXIV_ACCESS_READWRITE\n         Metadata supports both operations.\n\n @return MINIEXIV_ACCESS_ERROR\n         An error occurred."]
+    pub fn miniexiv_image_check_metadata_mode(
+        image: *const miniexiv_image,
+        metadata: miniexiv_metadata_id,
+    ) -> miniexiv_access_mode;
+}
+unsafe extern "C" {
+    #[doc = " @brief Gets GPS coordinates in decimal degrees.\n\n @param image Image handle.\n @param latitude Output latitude from -90.0 to 90.0.\n @param longitude Output longitude from -180.0 to 180.0.\n\n @return MINIEXIV_OK on success.\n @return MINIEXIV_ERROR on failure."]
+    pub fn miniexiv_image_get_gps(
+        image: *const miniexiv_image,
+        latitude: *mut f64,
+        longitude: *mut f64,
     ) -> ::std::os::raw::c_int;
 }
 pub type __builtin_va_list = *mut ::std::os::raw::c_char;
