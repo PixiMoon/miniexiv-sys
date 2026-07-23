@@ -1,6 +1,6 @@
 [package]
 name = "miniexiv-sys"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 authors = ["PixiMoon piximoonstudio@gmail.com"]
 description = "Raw FFI bindings for the MiniExiv C library"
