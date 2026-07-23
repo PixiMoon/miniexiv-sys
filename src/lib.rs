@@ -4,7 +4,11 @@
 #![allow(dead_code)]
 
 mod bindings {
+    #[cfg(docsrs)]
+    include!("bindings.rs");
+    #[cfg(not(docsrs))]
     include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
+    
 }
 
 pub use bindings::*;

@@ -4,6 +4,10 @@ use std::path::PathBuf;
 fn main() {
     println!("cargo:rerun-if-changed=wrapper.h");
 
+    if std::env::var("DOCS_RS").is_ok() {
+        
+        return;
+    }
     let lib = pkg_config::Config::new()
         .probe("miniexiv")
         .expect("miniexiv not found via pkg-config");

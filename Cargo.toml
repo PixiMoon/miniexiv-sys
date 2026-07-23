@@ -12,7 +12,6 @@ repository = "https://github.com/PixiMoon/miniexiv-sys"
 documentation = "https://docs.rs/miniexiv-sys"
 keywords = ["ffi", "metadata", "exif", "image", "exiv2"]
 categories = ["external-ffi-bindings", "multimedia"]
-[dependencies]
 
 [build-dependencies]
 bindgen = "0.72.1"
